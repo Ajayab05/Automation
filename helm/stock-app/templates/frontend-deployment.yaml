@@ -1,0 +1,14 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: stock-frontend
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: stock-frontend } }
+  template:
+    metadata: { labels: { app: stock-frontend } }
+    spec:
+      containers:
+        - name: frontend
+          image: "{{ .Values.frontendImage.repository }}:{{ .Values.frontendImage.tag }}"
+          ports: [{ containerPort: 80 }]

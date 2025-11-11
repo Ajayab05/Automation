@@ -1,0 +1,21 @@
+replicaCount: 1
+
+image:
+  repository: REPLACE_WITH_DOCKER_REPO/stock-backend
+  tag: latest
+  pullPolicy: IfNotPresent
+
+frontendImage:
+  repository: REPLACE_WITH_DOCKER_REPO/stock-frontend
+  tag: latest
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 80
+
+mysql:
+  enabled: true
+  image: mysql:8.0
+  rootPassword: password
+  db: stockdb

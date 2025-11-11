@@ -1,0 +1,52 @@
+pipeline {
+  agent any
+  environment {
+    DOCKERHUB_REPO = credentials('dockerhub-repo') // Jenkins credentials
+    DOCKERHUB_USER = credentials('dockerhub-user')
+    DOCKERHUB_PASS = credentials('dockerhub-pass')
+    AWS_CRED = credentials('aws-creds')
+    SONAR_TOKEN = credentials('sonar-token')
+  }
+  stages {
+    stage('Checkout') {
+      steps { checkout scm }
+    }
+    stage('Terraform Init & Plan') {
+      steps {
+        dir('terraform') {
+          sh 'terraform init -input=false'
+          sh 'terraform plan -out=tfplan -input=false -var="region=ap-south-1"'
+          // In production, 'apply' requires approval or run in secure agent
+        }
+      }
+    }
+    stage('Build & Push Images') {
+      steps {
+        script {
+          sh 'docker build -f docker/backend.Dockerfile -t $DOCKERHUB_REPO/stock-backend:${BUILD_NUMBER} .'
+          sh 'docker build -f docker/frontend.Dockerfile -t $DOCKERHUB_REPO/stock-frontend:${BUILD_NUMBER} .'
+          withCredentials([usernamePassword(credentialsId: 'dockerhub-creds', usernameVariable: 'U', passwordVariable: 'P')]) {
+            sh 'echo $P | docker login -u $U --password-stdin'
+            sh 'docker push $DOCKERHUB_REPO/stock-backend:${BUILD_NUMBER}'
+            sh 'docker push $DOCKERHUB_REPO/stock-frontend:${BUILD_NUMBER}'
+          }
+        }
+      }
+    }
+    stage('SonarQube Scan') {
+      steps {
+        sh 'sonar-scanner -Dsonar.projectKey=stock-app -Dsonar.login=$SONAR_TOKEN'
+      }
+    }
+    stage('Deploy to EKS via Helm') {
+      steps {
+        dir('helm/stock-app') {
+          sh 'helm upgrade --install stock-app . --set image.tag=${BUILD_NUMBER} --set frontendImage.tag=${BUILD_NUMBER}'
+        }
+      }
+    }
+  }
+  post {
+    always { cleanWs() }
+  }
+}
