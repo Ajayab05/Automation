@@ -4,6 +4,6 @@ variable "region" {
 }
 
 variable "cluster_name" {
-  type = string
-  default = "stock-eks-cluster"
+  default = "stock-eks"
 }
+
